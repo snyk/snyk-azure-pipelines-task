@@ -88,6 +88,7 @@ function parseInputArgs(): TaskArgs {
   taskArgs.projectName = tl.getInput('projectName', false);
   taskArgs.organization = tl.getInput('organization', false);
   taskArgs.setMonitorWhen(tl.getInput('monitorWhen', false));
+  console.log(`Resolved monitorWhen: '${taskArgs.monitorWhen}'`);
 
   const delayStr = tl.getInput('delayAfterReportGenerationSeconds', false);
   if (delayStr) {
@@ -347,6 +348,13 @@ async function runSnykTest(
     runSnykToHTML: true,
     runSnykMonitor: taskArgs.shouldRunMonitor(code === CLI_EXIT_CODE_SUCCESS),
   };
+  if (!snykOutput.runSnykMonitor) {
+    console.log(
+      `Skipping snyk monitor: ${taskArgs.getMonitorSkipReason(
+        code === CLI_EXIT_CODE_SUCCESS,
+      )} (snyk test exit code: ${snykTestExitCode})`,
+    );
+  }
 
   // handle inconsistency in snyk CLI for code test, when --json-file-output is specified
   // and the test results in no issues found, no JSON is produced when it should still be

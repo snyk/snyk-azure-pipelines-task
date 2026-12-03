@@ -76,17 +76,22 @@ class TaskArgs {
     }
   }
 
-  // disallow snyk code monitor which follows --report workflow
   public shouldRunMonitor(snykTestSuccess: boolean): boolean {
+    return this.getMonitorSkipReason(snykTestSuccess) === undefined;
+  }
+
+  // disallow snyk code monitor which follows --report workflow
+  public getMonitorSkipReason(snykTestSuccess: boolean): string | undefined {
     if (this.testType == TestType.CODE) {
-      return false;
+      return 'Snyk Code publishes results using --report instead';
     } else if (this.monitorWhen === 'always') {
-      return true;
+      return undefined;
     } else if (this.monitorWhen === 'never') {
-      return false;
+      return "monitorWhen is 'never'";
+    } else if (snykTestSuccess) {
+      return undefined;
     } else {
-      // noIssuesFound
-      return snykTestSuccess;
+      return "monitorWhen is 'noIssuesFound' and snyk test did not pass";
     }
   }
 
