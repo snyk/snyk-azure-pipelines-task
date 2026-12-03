@@ -88,6 +88,53 @@ export function maybeCopyArtifactsThenRemoveTempDir(dir: string): void {
   fs.rmSync(dir, { recursive: true, force: true });
 }
 
+/**
+ * Installs stand-in snyk and snyk-to-html executables where the task looks for
+ * already-downloaded binaries, so the task runs end-to-end without network access.
+ * Every snyk invocation is appended to the returned log file.
+ */
+export function installFakeSnykBinaries(
+  agentTempDir: string,
+  snykTestExitCode: number,
+  snykTestJsonReport: string,
+): { invocationsLogPath: string } {
+  const suffix = process.platform === 'darwin' ? 'macos' : 'linux';
+  const invocationsLogPath = path.join(agentTempDir, 'snyk-invocations.log');
+  const reportFixturePath = path.join(agentTempDir, 'fake-report.json');
+  fs.writeFileSync(reportFixturePath, snykTestJsonReport);
+
+  const fakeSnyk = `#!/bin/sh
+echo "$*" >> '${invocationsLogPath}'
+for arg in "$@"; do
+  case "$arg" in --json-file-output=*) out="\${arg#--json-file-output=}" ;; esac
+done
+case " $* " in
+  *" test "*)
+    [ -n "$out" ] && cp '${reportFixturePath}' "$out"
+    exit ${snykTestExitCode}
+    ;;
+esac
+exit 0
+`;
+  const fakeSnykToHtml = `#!/bin/sh
+echo '<!DOCTYPE html><html><body>fake report</body></html>'
+`;
+  fs.writeFileSync(path.join(agentTempDir, `snyk-${suffix}`), fakeSnyk, {
+    mode: 0o755,
+  });
+  fs.writeFileSync(
+    path.join(agentTempDir, `snyk-to-html-${suffix}`),
+    fakeSnykToHtml,
+    { mode: 0o755 },
+  );
+  return { invocationsLogPath };
+}
+
+export function readSnykInvocations(invocationsLogPath: string): string[] {
+  if (!fs.existsSync(invocationsLogPath)) return [];
+  return fs.readFileSync(invocationsLogPath, 'utf8').trim().split('\n');
+}
+
 export function loadSnykToken(): string {
   if (process.env.TEST_SNYK_TOKEN?.trim())
     return process.env.TEST_SNYK_TOKEN.trim();
