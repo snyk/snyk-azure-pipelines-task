@@ -24,16 +24,14 @@ import {
   getBuildLogLines,
   queueBuild,
 } from './lib/azure-devops/builds';
-import {
-  installedVersionStatus,
-  marketplaceVersionStatus,
-} from './lib/azure-devops/extension-status';
+import { installedVersionStatus } from './lib/azure-devops/extension-status';
 import { probeBuildTaskVersionStatus } from './lib/azure-devops/task-version-status';
 import {
   getInstalledExtensionInfo,
   installExtension,
 } from './lib/azure-devops/extensions';
 import { PollOptions, pollUntilReady, ProbeResult } from './lib/poll';
+import { waitForMarketplaceValidation } from './wait-for-marketplace-validation';
 
 export interface ExtensionClients {
   getMarketplaceExtension: () => Promise<
@@ -77,19 +75,9 @@ export async function waitForExtensionAvailability(
   expectedVersion: string,
   options: PollOptions,
 ): Promise<void> {
-  await pollUntilReady(
-    'Marketplace validation',
-    async (): Promise<ProbeResult> => {
-      try {
-        const extensionDetails = await azure.getMarketplaceExtension();
-        return marketplaceVersionStatus(extensionDetails, expectedVersion);
-      } catch (err) {
-        return {
-          status: 'pending',
-          detail: `could not read the Marketplace extension info: ${err.message}`,
-        };
-      }
-    },
+  await waitForMarketplaceValidation(
+    azure.getMarketplaceExtension,
+    expectedVersion,
     options,
   );
 
