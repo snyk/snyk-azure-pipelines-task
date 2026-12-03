@@ -50,12 +50,16 @@ tfx extension publish --manifest-globs vss-extension-preview.json \
 --extension-id $AZ_EXTENSION_ID \
 --publisher $AZ_PUBLISHER \
 --override $OVERRIDE_JSON \
---token $AZURE_DEVOPS_EXT_PAT
+--token $AZURE_DEVOPS_EXT_PAT \
+--no-wait-validation
 
 publish_exit_code=$?
 if [[ publish_exit_code -eq 0 ]]; then
-  echo "Preview Extension published: ${AZ_EXT_NEW_VERSION}"
+  echo "Preview Extension uploaded: ${AZ_EXT_NEW_VERSION}"
 else
   echo "Preview Extension failed to pubish with exit code ${publish_exit_code}"
   exit ${publish_exit_code}
 fi
+
+node "${PWD}/ops/deploy/dist/wait-for-marketplace-validation.js" "${AZ_EXT_NEW_VERSION}"
+echo "Preview Extension published: ${AZ_EXT_NEW_VERSION}"
